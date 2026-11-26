@@ -1,35 +1,36 @@
-# deteccao-fraude-cartao
-# Detecção de Fraude em Cartão de Crédito com Machine Learning
+# Detecção de Fraudes em Cartões de Crédito com Machine Learning
 
-Projeto desenvolvido para o desafio da DIO com foco em detecção de fraudes em transações reais de cartão de crédito, priorizando métricas adequadas a bases altamente desbalanceadas e explicabilidade do modelo.
+Projeto de classificação binária desenvolvido como desafio prático da **DIO**, focado na identificação de transações fraudulentas em um cenário de **desbalanceamento extremo de classes** (~0,17% de fraudes), combinando modelagem preditiva, ajuste de limiar de decisão orientado a negócio e explicabilidade com **SHAP**.
 
-## 1. O Problema e por que a Acurácia Engana
-A base contém **284.807 transações**, das quais apenas **492 (0,172%) são fraudes**. Em um cenário com 99,83% de transações legítimas, um modelo que classifica tudo como normal atinge **99,83% de acurácia**, mas não detecta nenhuma fraude.
+---
 
-Por isso, a avaliação foi focada na classe positiva (`Class = 1`):
-* **Recall (Sensibilidade):** proporção de fraudes reais capturadas pelo modelo (prioridade para evitar perdas financeiras).
-* **Precisão:** proporção de alertas bloqueados que realmente eram fraude (controla o atrito com clientes legítimos).
-* **F1-Score e PR-AUC:** equilibram Recall e Precisão sem sofrer distorção pelo grande volume de transações normais.
+## 1. Contexto e Problema de Negócio
 
-## 2. Preparação dos Dados
-* **Leitura via URL:** carregamento direto pelo link oficial da base, sem incluir arquivos acima de 100 MB no repositório.
-* **Engenharia de atributos:** aplicação de transformação logarítmica (`np.log1p`) em `Amount` para suavizar outliers e extração da variável `Hour` a partir de `Time`.
-* **Divisão estratificada e padronização:** separação entre treino (80%) e teste (20%) com `stratify=y` para manter a taxa de 0,17% de fraudes em ambos os conjuntos, seguida de `StandardScaler` ajustado exclusivamente nos dados de treino para evitar *data leakage*.
+Em operações financeiras e meios de pagamento, modelos antifraude precisam equilibrar dois custos opostos:
 
-## 3. Comparação entre os Modelos (Classe Fraude = 1)
-*(Preencha com os valores da tabela gerada na Etapa 4 do notebook)*
+* **Falso Negativo (Fraude não detectada):** gera perda financeira direta com *chargebacks*, custos operacionais de contestação e exposição regulatória.
+* **Falso Positivo (Transação legítima bloqueada):** provoca atrito com o cliente, perda de receita de intercâmbio (*MDR*) e aumento no custo de atendimento/verificação.
 
-| Modelo | Recall (Fraude) | Precisão (Fraude) | F1-Score (Fraude) | ROC-AUC | PR-AUC |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Logistic Regression (Baseline) | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` |
-| Random Forest (Balanced) | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` |
-| XGBoost (Weighted) | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` | `[0.XXXX]` |
+Como a base possui **99,83% de transações legítimas**, a **Acurácia** torna-se uma métrica enganosa. Por isso, a avaliação dos modelos foi guiada por **PR-AUC** (*Precision-Recall AUC*), **Recall**, **Precisão** e **F1-Score**.
 
-## 4. Ajuste de Limiar de Decisão e Explicabilidade (SHAP)
-* **Otimização e Limiar (`0,30`):** o `StandardScaler` e o `RandomForestClassifier` foram encapsulados em um `Pipeline` ajustado com foco em `recall`. Ao reduzir o limiar de decisão padrão de `0,50` para `0,30`, o Recall da fraude subiu de `[0.XXXX]` para `[0.XXXX]`, aumentando a captura de golpes com impacto controlado nos falsos positivos.
-* **Explicabilidade com SHAP:** a análise global (*Summary Plot*) e individual (*Waterfall Plot*) mostrou que componentes como `V14`, `V17`, `V12` e `V10` são os principais fatores que elevam a probabilidade de uma transação ser classificada como fraude.
+---
 
-## 5. O que foi modificado em relação à aula base
-1. **Variável temporal (`Hour`):** criação do horário da transação a partir de `Time` para capturar padrões de comportamento ao longo do dia.
-2. **Random Forest no Pipeline com corte `0,30`:** integração do modelo baseado em árvores no `Pipeline` antes da calibração do limiar de probabilidade.
-3. **Comparativo de rebalanceamento:** experimento adicional comparando *Random Undersampling* e *SMOTE (Oversampling)* para avaliar empiricamente o impacto no Recall e na Precisão.
+## 2. Dataset e Estrutura do Pipeline
+
+* **Origem dos dados:** *Credit Card Fraud Detection* (transações europeias de cartão de crédito, carregadas diretamente via URL oficial no notebook, sem necessidade de subir o arquivo `.csv` ao repositório).
+* **Particionamento:** Divisão estratificada em treino e teste (80% / 20%), resultando em **56.962 transações** e **98 fraudes** no conjunto de teste.
+* **Pré-processamento:** Padronização (`StandardScaler`) das variáveis `Time` e `Amount` (as demais variáveis `V1` a `V28` já são componentes principais resultantes de PCA).
+
+### Etapas Executadas no Notebook (`.ipynb`)
+1. **Análise Exploratória (EDA):** diagnóstico do desbalanceamento e distribuição dos valores transacionados.
+2. **Baseline e Modelos com Ponderação de Classes:** treinamento de *Logistic Regression*, *Random Forest* (`class_weight='balanced'`) e *XGBoost* (`scale_pos_weight`).
+3. **Avaliação Visual:** curvas **ROC** e **Precision-Recall (PR)** comparativas e **Matrizes de Confusão**.
+4. **Otimização e Calibração de Limiar:** busca de hiperparâmetros via `RandomizedSearchCV` e análise de sensibilidade do *threshold* de classificação (`0,50` vs. `0,30`).
+5. **Rebalanceamento de Dados:** comparação entre *Random Undersampling* e *SMOTE*.
+6. **Explicabilidade (XAI):** interpretação global e local das predições utilizando valores **SHAP**.
+
+---
+
+## 3. Resultados Experimentais
+
+### 3.1. Comparação dos Modelos (Conjunto de Teste: 56.962 transações | 98 fraudes
