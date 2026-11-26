@@ -29,8 +29,5 @@ Como a base possui **99,83% de transações legítimas**, a **Acurácia** torna-
 5. **Rebalanceamento de Dados:** comparação entre *Random Undersampling* e *SMOTE*.
 6. **Explicabilidade (XAI):** interpretação global e local das predições utilizando valores **SHAP**.
 
----
-
-## 3. Resultados Experimentais
 
 ### 3.1. Comparação dos Modelos (Conjunto de Teste: 56.962 transações | 98 fraudes
